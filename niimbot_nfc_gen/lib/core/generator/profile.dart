@@ -149,6 +149,10 @@ bool isCustomParameters(MediaParameters params) {
     'gapMm',
     'nominalQuantity',
     'usageLimit',
+    'density',
+    'tailHeight',
+    'colorLevel',
+    'lightAdmittingLevel',
   ].any((key) {
     final defaultValue = defaultParameters.toMap()[key];
     final currentValue = params.toMap()[key];

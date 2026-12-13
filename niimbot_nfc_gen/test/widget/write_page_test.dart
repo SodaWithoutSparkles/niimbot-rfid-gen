@@ -42,12 +42,15 @@ void main() {
 
     // Custom is preselected, so the fields are on screen and the quantity is
     // the largest a tag can carry, not the 230 of the 30307 profile.
-    expect(find.text('custom'), findsOneWidget);
-    expect(find.text('usage limit 65534'), findsOneWidget);
-    expect(fieldFor(tester, 'Nominal quantity').initialValue, '54612');
+    expect(find.text('custom'), findsNothing);
+    expect(
+      find.text('Usage limit stored on tag: 65534 (nominal quantity × 1.2)'),
+      findsOneWidget,
+    );
+    expect(fieldFor(tester, 'Quantity').initialValue, '54612');
   });
 
-  testWidgets('the write button is disabled until a UID is entered',
+  testWidgets('the write button is disabled until a UID is scanned',
       (tester) async {
     useTallSurface(tester);
     await tester.pumpWidget(const NfcWriterApp());
@@ -64,7 +67,7 @@ void main() {
     await showCustom(tester);
 
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'Nominal quantity'),
+      find.widgetWithText(TextFormField, 'Quantity'),
       '99999',
     );
     await tester.pumpAndSettle();
@@ -83,7 +86,7 @@ void main() {
     await tester.pumpAndSettle();
     await showCustom(tester);
 
-    final quantity = find.widgetWithText(TextFormField, 'Nominal quantity');
+    final quantity = find.widgetWithText(TextFormField, 'Quantity');
     await tester.enterText(quantity, '99999');
     await tester.pumpAndSettle();
     expect(find.textContaining('must be a whole number from 1 to'),
@@ -93,7 +96,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('must be a whole number from 1 to'),
         findsNothing);
-    expect(find.text('usage limit 120'), findsOneWidget);
+    expect(
+      find.text('Usage limit stored on tag: 120 (nominal quantity × 1.2)'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('continuous media disables length and gap', (tester) async {
@@ -118,24 +124,25 @@ void main() {
     expect(fieldFor(tester, 'Gap (mm)').initialValue, '0');
   });
 
-  testWidgets('a valid UID enables the write button', (tester) async {
+  testWidgets('a valid scanned UID enables the write button', (tester) async {
     useTallSurface(tester);
-    await tester.pumpWidget(const NfcWriterApp());
+    final controller = WriteController();
+    await tester.pumpWidget(NfcWriterApp(controller: controller));
     await tester.pumpAndSettle();
 
-    await tester.enterText(
-        find.widgetWithText(TextFormField, 'UID'), '1DE1A193101080');
+    controller.applyScannedUid('1DE1A193101080');
     await tester.pumpAndSettle();
 
     expect(writeButton(tester).onPressed, isNotNull);
   });
 
-  testWidgets('a malformed UID is rejected inline', (tester) async {
+  testWidgets('a malformed scanned UID is rejected inline', (tester) async {
     useTallSurface(tester);
-    await tester.pumpWidget(const NfcWriterApp());
+    final controller = WriteController();
+    await tester.pumpWidget(NfcWriterApp(controller: controller));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.widgetWithText(TextFormField, 'UID'), 'NOTHEX');
+    controller.applyScannedUid('NOTHEX');
     await tester.pumpAndSettle();
 
     expect(find.text('Enter 14 hexadecimal characters.'), findsOneWidget);
@@ -190,7 +197,7 @@ void main() {
     await showCustom(tester);
 
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'Nominal quantity'),
+      find.widgetWithText(TextFormField, 'Quantity'),
       '99999',
     );
     await tester.pumpAndSettle();

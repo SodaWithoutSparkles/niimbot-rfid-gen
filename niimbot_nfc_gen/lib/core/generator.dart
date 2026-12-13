@@ -13,3 +13,4 @@ export 'generator/orf1.dart';
 export 'generator/export.dart';
 export 'generator/generator.dart';
 export 'generator/barcode.dart';
+export 'generator/serial.dart';

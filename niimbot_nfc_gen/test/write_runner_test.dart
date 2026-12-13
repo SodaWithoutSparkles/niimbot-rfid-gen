@@ -200,8 +200,8 @@ void main() {
     test('exactly two pages fail, with exactly the two warnings', () {
       expect(report.failedCount, 2);
       expect(report.warnings, [
-        'page 43 could not be written (protected)',
-        'page 44 could not be written (protected)',
+        'page 43 was rejected; its original bytes were kept',
+        'page 44 was rejected; its original bytes were kept',
       ]);
     });
 
@@ -227,7 +227,7 @@ void main() {
       final report = await WriteRunner.run(tag, ntag213Plan());
 
       expect(report.isSuccess, isFalse);
-      expect(report.fatalError, contains('password protected'));
+      expect(report.fatalError, contains('first write'));
       expect(report.writtenCount, 0);
       expect(tag.writes, isEmpty, reason: 'nothing attempted after the probe');
     });
@@ -242,7 +242,7 @@ void main() {
         report.outcomes.skip(1).every((o) => o.status == PageStatus.notWritten),
         isTrue,
       );
-      expect(report.warnings.first, 'page 5 could not be written (protected)');
+      expect(report.warnings.first, 'page 5 was rejected; its original bytes were kept');
     });
 
     test('the probe page is written once, not twice', () async {
@@ -250,7 +250,7 @@ void main() {
       await WriteRunner.run(tag, ntag213Plan());
 
       expect(tag.writes.where((p) => p == 5).length, 1);
-      expect(tag.commands[0], 'WRITE 5');
+      expect(tag.commands.take(3), ['READ 2', 'READ 40', 'WRITE 5']);
     });
   });
 
@@ -392,9 +392,13 @@ void main() {
       final tag = FakeTag()..password = hexToBytes('FFFFFFFF');
       await WriteRunner.run(tag, ntag213Plan());
 
-      expect(tag.commands[0], 'WRITE 5',
-          reason: 'probe first, authenticate only if the probe is refused');
-      expect(tag.commands.indexOf('PWD_AUTH'), greaterThan(0));
+      final probeIndex = tag.commands.indexOf('WRITE 5');
+      expect(
+        probeIndex,
+        greaterThanOrEqualTo(0),
+        reason: 'probe first, authenticate only if the probe is refused',
+      );
+      expect(tag.commands.indexOf('PWD_AUTH'), greaterThan(probeIndex));
     });
 
     test('the all-F password is tried first among the known ones', () async {
@@ -455,7 +459,7 @@ void main() {
 
       expect(tag.authAttempts.length, 1, reason: 'only what was allowed');
       expect(report.isSuccess, isFalse);
-      expect(report.fatalError, contains('password protected'));
+      expect(report.fatalError, contains('first write'));
       expect(report.writtenCount, 0);
     });
 
