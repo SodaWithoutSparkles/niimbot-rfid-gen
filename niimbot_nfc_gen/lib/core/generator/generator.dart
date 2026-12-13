@@ -18,6 +18,12 @@ class GenerateInput {
   final String uid;
   final TagType tagType;
   final Uint8List? targetMemory;
+  final String? serial;
+  final String? barcode;
+  final int density;
+  final int tailHeight;
+  final int colorLevel;
+  final int lightAdmittingLevel;
 
   GenerateInput({
     required this.mediaType,
@@ -28,6 +34,12 @@ class GenerateInput {
     required this.uid,
     this.tagType = TagType.ntag213,
     this.targetMemory,
+    this.serial,
+    this.barcode,
+    this.density = 7,
+    this.tailHeight = 0,
+    this.colorLevel = 2,
+    this.lightAdmittingLevel = 2,
   });
 }
 
@@ -76,6 +88,10 @@ Future<GenerateResult> generateTagFile(GenerateInput input) async {
     gapMm: effectiveGapMm,
     nominalQuantity: input.nominalQuantity,
     usageLimit: computeUsageLimit(input.nominalQuantity),
+    density: input.density,
+    tailHeight: input.tailHeight,
+    colorLevel: input.colorLevel,
+    lightAdmittingLevel: input.lightAdmittingLevel,
   );
   validateParameters(params);
 
@@ -90,7 +106,11 @@ Future<GenerateResult> generateTagFile(GenerateInput input) async {
   }
 
   final template = await loadTemplate(printerProfile.id, rollProfile.id);
-  final payload = applyCatalogueBarcode(parametersToPayload(template, params));
+  var payload = parametersToPayload(template, params);
+  if (input.serial != null) payload = setSerial(payload, input.serial!);
+  payload = input.barcode == null
+      ? applyCatalogueBarcode(payload)
+      : setBarcode(payload, input.barcode!);
 
   final orf1 = buildOrf1(payload, uid);
   validateOrf1(orf1, payload, uid);

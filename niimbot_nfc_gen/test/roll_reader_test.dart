@@ -173,9 +173,9 @@ void main() {
       expect(tag.reads, isEmpty, reason: 'no point reading a wrong tag');
     });
 
-    test('a tag with an unknown page count is rejected', () async {
+    test('a valid payload can be read without a known page count', () async {
       final tag = FakeTag.fromImage(referenceImage());
-      expect(await readRoll(tag), isA<RollNotRecognised>());
+      expect(await readRoll(tag), isA<RollFound>());
     });
 
     test('an unreadable tag says so, and blames no one', () async {

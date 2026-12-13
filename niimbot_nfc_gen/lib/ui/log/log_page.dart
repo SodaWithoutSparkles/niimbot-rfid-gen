@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/l10n.dart';
 import '../../core/log.dart';
 
 class LogPage extends StatefulWidget {
@@ -52,10 +53,20 @@ class _LogPageState extends State<LogPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Transaction log'),
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            tr('Transaction log', '通信日志'),
+            maxLines: 1,
+            softWrap: false,
+          ),
+        ),
         actions: [
           IconButton(
-            tooltip: _following ? 'Pause auto-scroll' : 'Follow new lines',
+            tooltip: _following
+                ? tr('Pause auto-scroll', '暂停自动滚动')
+                : tr('Follow new lines', '跟随新日志'),
             icon: Icon(_following ? Icons.pause : Icons.play_arrow),
             onPressed: () {
               setState(() => _following = !_following);
@@ -63,7 +74,7 @@ class _LogPageState extends State<LogPage> {
             },
           ),
           IconButton(
-            tooltip: 'Copy',
+            tooltip: tr('Copy', '复制'),
             icon: const Icon(Icons.copy_all),
             onPressed: entries.isEmpty
                 ? null
@@ -73,13 +84,13 @@ class _LogPageState extends State<LogPage> {
                     );
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Log copied')),
+                        SnackBar(content: Text(tr('Log copied', '日志已复制'))),
                       );
                     }
                   },
           ),
           IconButton(
-            tooltip: 'Clear',
+            tooltip: tr('Clear', '清空'),
             icon: const Icon(Icons.delete_outline),
             onPressed: entries.isEmpty
                 ? null
@@ -91,7 +102,7 @@ class _LogPageState extends State<LogPage> {
         ],
       ),
       body: entries.isEmpty
-          ? const Center(child: Text('Nothing logged yet.'))
+          ? Center(child: Text(tr('Nothing logged yet.', '暂无日志。')))
           : Scrollbar(
               controller: _scroll,
               child: ListView.builder(

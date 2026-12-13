@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/generator.dart';
 import '../../core/log.dart';
+import '../../core/l10n.dart';
 import '../../core/nfc/write_plan.dart';
 import '../decoder/decoder_page.dart';
 import '../log/log_page.dart';
@@ -24,7 +25,8 @@ class WritePage extends StatefulWidget {
 }
 
 class _WritePageState extends State<WritePage> {
-  late final WriteController _controller = widget.controller ?? WriteController();
+  late final WriteController _controller =
+      widget.controller ?? WriteController();
 
   @override
   void initState() {
@@ -54,7 +56,7 @@ class _WritePageState extends State<WritePage> {
     if (confirmed != true || !mounted) return;
 
     setState(() {});
-    await _controller.writePlan(prepared.plan);
+    await _controller.writePlan(prepared.plan, prepared: prepared);
     if (mounted) setState(() {});
   }
 
@@ -68,28 +70,42 @@ class _WritePageState extends State<WritePage> {
     return showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Write this tag?'),
+        title: Text(tr('Write this tag?', '确认写入此标签？')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('${plan.length} pages will be written:'),
+              Text(
+                tr(
+                  'Target: ${trTagType(spec.label)} · UID ${_controller.uid.toUpperCase()}',
+                  '目标：${trTagType(spec.label)} · UID ${_controller.uid.toUpperCase()}',
+                ),
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                tr(
+                  '${plan.length} pages will be written:',
+                  '将写入 ${plan.length} 页：',
+                ),
+              ),
               const SizedBox(height: 8),
               Text(summary, style: const TextStyle(fontFamily: 'monospace')),
               const SizedBox(height: 16),
               Text(
-                'Page ${spec.configPage} holds lock bits. This app only ever '
-                'clears them, never sets them, so it cannot lock a page. The '
-                'config byte is left as it is on the tag.',
+                tr(
+                  'The physical UID and tag type are checked again before writing. UID bytes and unmasked bytes are preserved.',
+                  '写入前会再次核对实体标签的 UID 和类型。UID 字节及未掩码字节会保留。',
+                ),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 12),
               Text(
-                'Pages ${spec.passwordPage} and ${spec.packPage} carry the '
-                'password and pack bytes. Real NTAG21x hardware rejects '
-                'writes to them; that is expected and comes back as a '
-                'warning, not a failure.',
+                tr(
+                  'The plan includes configuration pages ${spec.configPage}–${spec.configPage + 1} and password/PACK pages ${spec.passwordPage}/${spec.packPage}. These can change access protection and authentication. Rejected or unverified pages are reported as warnings. Continue only with a backup and the correct password.',
+                  '写入计划包含配置页 ${spec.configPage}–${spec.configPage + 1} 和密码/PACK 页 ${spec.passwordPage}/${spec.packPage}，可能改变访问保护与认证状态。被拒绝或无法验证的页面会显示警告。请仅在已有备份且密码正确时继续。',
+                ),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
@@ -98,11 +114,11 @@ class _WritePageState extends State<WritePage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel', '取消')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Write tag'),
+            child: Text(tr('Write tag', '写入标签')),
           ),
         ],
       ),
@@ -115,30 +131,65 @@ class _WritePageState extends State<WritePage> {
       listenable: _controller,
       builder: (context, _) {
         final controller = _controller;
+        final scheme = Theme.of(context).colorScheme;
+        final result = controller.report;
+        final resultColor = result == null
+            ? null
+            : result.isFullyWritten
+            ? const Color(0xFF2E7D32)
+            : result.isSuccess || result.permanentLockProtection
+            ? const Color(0xFFEF6C00)
+            : scheme.error;
+        final buttonLabel = controller.preparing
+            ? tr('Preparing…', '正在准备…')
+            : controller.busy
+            ? tr('Writing…', '正在写入…')
+            : controller.isScanning
+            ? tr('Scanning…', '正在扫描…')
+            : controller.writeCoolingDown
+            ? tr('Wait 3 seconds…', '请等待 3 秒…')
+            : result != null
+            ? tr('Write again', '再次写入')
+            : tr('Write tag', '写入标签');
         return Scaffold(
           appBar: AppBar(
-            title: const Text('NIIMBOT NFC Writer'),
+            // Keep the original English title intact even with large system
+            // fonts; AppBar otherwise ellipsises it beside the two actions.
+            title: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                tr('NIIMBOT NFC Writer', '精臣NFC读写'),
+                maxLines: 1,
+                softWrap: false,
+              ),
+            ),
             actions: [
               IconButton(
-                tooltip: 'Transaction log',
+                tooltip: tr('Transaction log', '通信日志'),
                 icon: const Icon(Icons.receipt_long),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const LogPage()),
-                ),
+                onPressed: controller.controlsLocked
+                    ? null
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const LogPage(),
+                        ),
+                      ),
               ),
             ],
           ),
-          drawer: const _Menu(),
+          drawer: controller.controlsLocked
+              ? null
+              : _Menu(controller: controller),
           body: ListView(
             padding: const EdgeInsets.all(12),
             children: [
               if (!controller.nfcAvailable)
-                const _Banner('NFC is not available on this device.'),
-              if (controller.banner != null)
                 _Banner(
-                  controller.banner!,
-                  onDismiss: controller.clearBanner,
+                  tr('NFC is not available on this device.', '此设备不能使用 NFC。'),
                 ),
+              if (controller.banner != null)
+                _Banner(controller.banner!, onDismiss: controller.clearBanner),
               RollForm(controller: controller),
               const SizedBox(height: 12),
               TagForm(controller: controller),
@@ -146,14 +197,43 @@ class _WritePageState extends State<WritePage> {
               FilledButton.icon(
                 key: const ValueKey('write-button'),
                 onPressed: controller.canWrite ? _startWrite : null,
-                icon: controller.busy
+                style:
+                    FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(56),
+                      textStyle: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ).copyWith(
+                      backgroundColor: resultColor == null
+                          ? null
+                          : WidgetStateProperty.resolveWith(
+                              (states) => states.contains(WidgetState.disabled)
+                                  ? resultColor.withValues(alpha: 0.72)
+                                  : resultColor,
+                            ),
+                      foregroundColor: resultColor == null
+                          ? null
+                          : const WidgetStatePropertyAll(Colors.white),
+                    ),
+                icon: controller.controlsLocked
                     ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2.4),
                       )
-                    : const Icon(Icons.nfc),
-                label: Text(controller.busy ? 'Writing…' : 'Write tag'),
+                    : Icon(
+                        result?.isFullyWritten == true
+                            ? Icons.check_circle_outline
+                            : result?.isSuccess == true ||
+                                  result?.permanentLockProtection == true
+                            ? Icons.warning_amber_outlined
+                            : result != null
+                            ? Icons.error_outline
+                            : Icons.nfc,
+                        size: 24,
+                      ),
+                label: Text(buttonLabel),
               ),
               if (controller.progress != null) ...[
                 const SizedBox(height: 12),
@@ -172,7 +252,9 @@ class _WritePageState extends State<WritePage> {
 }
 
 class _Menu extends StatelessWidget {
-  const _Menu();
+  const _Menu({required this.controller});
+
+  final WriteController controller;
 
   void _open(BuildContext context, Widget page) {
     Navigator.of(context)
@@ -197,19 +279,28 @@ class _Menu extends StatelessWidget {
           ),
           ListTile(
             leading: const Icon(Icons.edit_note),
-            title: const Text('Writer'),
+            title: Text(tr('Writer', '制作与写入')),
             selected: true,
             onTap: () => Navigator.of(context).pop(),
           ),
           ListTile(
             leading: const Icon(Icons.travel_explore),
-            title: const Text('Decoder'),
-            onTap: () => _open(context, const DecoderPage()),
+            title: Text(tr('Decoder', '读取与解析')),
+            onTap: () => _open(context, DecoderPage(controller: controller)),
           ),
           ListTile(
             leading: const Icon(Icons.receipt_long),
-            title: const Text('Transaction log'),
+            title: Text(tr('Transaction log', '通信日志')),
             onTap: () => _open(context, const LogPage()),
+          ),
+          ListTile(
+            leading: const Icon(Icons.translate),
+            title: Text(appLanguage.isChinese ? 'Switch to English' : '切换为中文'),
+            onTap: () {
+              appLanguage.toggle();
+              controller.refreshLocalization();
+              Navigator.of(context).pop();
+            },
           ),
         ],
       ),

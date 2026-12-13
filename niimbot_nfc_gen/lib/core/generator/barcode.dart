@@ -587,6 +587,19 @@ CatalogueEntry? findCatalogueEntry(MediaParameters params) {
   return null;
 }
 
+/// Writes the printable serial at fixed[8..23]. Sixteen characters fill the
+/// field exactly; shorter values are NUL padded. No unknown bytes are touched.
+Uint8List setSerial(Uint8List payload, String serial) {
+  if (serial.isEmpty || serial.length > 16 ||
+      serial.codeUnits.any((c) => c < 0x20 || c > 0x7e)) {
+    throw ArgumentError('Serial must be 1..16 printable ASCII characters.');
+  }
+  final decoded = decodePayload(payload);
+  decoded.fixed.fillRange(8, 24, 0);
+  decoded.fixed.setRange(8, 8 + serial.length, serial.codeUnits);
+  return encodePayload(decoded.mutable, decoded.fixed);
+}
+
 Uint8List setBarcode(Uint8List payload, String barcode) {
   if (!RegExp(r'^[0-9]{1,15}$').hasMatch(barcode)) {
     throw ArgumentError('Unsupported catalogue barcode.');
